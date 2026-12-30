@@ -1,0 +1,673 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digital Voting Management System</title>
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --panel-2: #0f172a;
+      --text: #f8fafc; --muted: #94a3b8; --border: #334155;
+      --primary: #3b82f6; --primary-2: #2563eb;
+      --green: #22c55e; --amber: #f59e0b; --red: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+
+    .topbar {
+      background: #020617; border-bottom: 2px solid var(--primary);
+      padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    .brand { font-size: 20px; font-weight: 800; letter-spacing: 0.4px; }
+    .brand span { color: var(--primary); }
+    .topbar-right { display: flex; align-items: center; gap: 12px; }
+    .timer-pill {
+      font-size: 13px; padding: 5px 12px; border-radius: 99px; font-weight: 700;
+      background: rgba(59,130,246,0.15); color: #93c5fd; border: 1px solid var(--primary);
+    }
+    .timer-pill.expired { background: rgba(239,68,68,0.2); color: #fca5a5; border-color: var(--red); }
+    .status-pill {
+      font-size: 12px; padding: 5px 12px; border-radius: 99px;
+      background: rgba(34,197,94,0.15); color: #86efac;
+      border: 1px solid var(--green); font-weight: 700;
+    }
+    .status-pill.locked { background: rgba(239,68,68,0.15); color: #fca5a5; border-color: var(--red); }
+
+    .tabs { display: flex; gap: 8px; padding: 14px 24px 0; max-width: 1220px; margin: 0 auto; }
+    .tab {
+      padding: 9px 18px; border-radius: 8px 8px 0 0; background: var(--panel);
+      color: var(--muted); border: 1px solid var(--border); border-bottom: none;
+      cursor: pointer; font-weight: 600; font-size: 14px;
+    }
+    .tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+    .container { max-width: 1220px; margin: 0 auto; padding: 0 24px 40px; }
+    .panel {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 0 10px 10px 10px; padding: 22px; box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+    }
+    .hidden { display: none; }
+    h2 { margin: 0 0 14px; font-size: 18px; }
+    h3 { margin: 18px 0 8px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 850px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 10px 0 5px; text-transform: uppercase; }
+    input, select {
+      width: 100%; padding: 10px 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 14px;
+    }
+    button {
+      padding: 10px 16px; border-radius: 8px; border: none;
+      background: var(--primary); color: white; font-weight: 700; cursor: pointer; font-size: 14px;
+    }
+    button:hover { background: var(--primary-2); }
+    button.green { background: var(--green); color: #052e16; }
+    button.red { background: var(--red); }
+    button.amber { background: var(--amber); color: #451a03; }
+    button.outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    button.small { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+    button.full { width: 100%; margin-top: 12px; }
+
+    .msg { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 13px; display: none; }
+    .msg.show { display: block; }
+    .msg.ok { background: rgba(34,197,94,0.15); border: 1px solid var(--green); color: #86efac; }
+    .msg.warn { background: rgba(245,158,11,0.15); border: 1px solid var(--amber); color: #fcd34d; }
+    .msg.err { background: rgba(239,68,68,0.15); border: 1px solid var(--red); color: #fca5a5; }
+
+    .candidate-list { display: grid; gap: 10px; margin-top: 12px; }
+    .candidate-card {
+      display: flex; justify-content: space-between; align-items: center; padding: 14px;
+      border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border);
+    }
+    .candidate-card strong { font-size: 15px; }
+    .candidate-card small { color: var(--muted); display: block; margin-top: 2px; }
+    .party-badge {
+      font-size: 11px; padding: 3px 9px; border-radius: 99px;
+      background: rgba(59,130,246,0.2); color: #93c5fd; font-weight: 700;
+    }
+
+    .chart-box {
+      background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px; margin-top: 14px;
+    }
+    .chart-meta {
+      display: flex; justify-content: space-between; font-size: 13px; color: var(--muted);
+      margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    }
+    .vote-row { margin-bottom: 18px; }
+    .vote-row-top { display: flex; justify-content: space-between; align-items: center; font-size: 14px; margin-bottom: 6px; }
+    .vote-bar {
+      height: 24px; border-radius: 99px; background: #0b1220;
+      border: 1px solid var(--border); overflow: hidden; position: relative;
+    }
+    .vote-fill {
+      height: 100%; background: linear-gradient(90deg, #3b82f6, #22c55e);
+      transition: width 0.5s ease; border-radius: 99px;
+    }
+    .vote-fill.leading { background: linear-gradient(90deg, #f59e0b, #22c55e); }
+    .pct-label { font-weight: 800; color: #93c5fd; font-size: 13px; }
+    .winner {
+      margin-top: 18px; padding: 14px; border-radius: 10px;
+      background: rgba(34,197,94,0.15); border: 1px solid var(--green);
+      font-weight: 700; color: #86efac;
+    }
+
+    .audit-list {
+      max-height: 260px; overflow-y: auto; margin-top: 10px;
+      border: 1px solid var(--border); border-radius: 8px; padding: 8px;
+      background: var(--panel-2); font-size: 13px;
+    }
+    .audit-item {
+      padding: 8px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .audit-item:last-child { border-bottom: none; }
+    .muted { color: var(--muted); font-size: 13px; }
+
+    .search-row { display: grid; grid-template-columns: 1fr 160px; gap: 10px; margin-bottom: 10px; }
+    .btn-row { display: flex; gap: 10px; margin-top: 14px; }
+    .btn-row button { flex: 1; }
+    .timer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+
+    .ballot-wrap { max-width: 640px; margin: 0 auto; }
+    .pin-badge {
+      background: #1e293b; border: 1px dashed #38bdf8; color: #7dd3fc;
+      padding: 2px 7px; border-radius: 6px; font-family: monospace; font-weight: 800; font-size: 13px;
+    }
+    .status-badge { font-size: 11px; padding: 2px 7px; border-radius: 99px; font-weight: 700; }
+    .status-badge.elig { background: rgba(34,197,94,0.2); color: #86efac; border: 1px solid var(--green); }
+    .status-badge.pend { background: rgba(245,158,11,0.2); color: #fcd34d; border: 1px solid var(--amber); }
+    .status-badge.voted { background: rgba(59,130,246,0.2); color: #93c5fd; border: 1px solid var(--primary); }
+
+    @media print {
+      .topbar, .tabs, .btn-row, button { display: none !important; }
+      body { background: white; color: black; }
+      .panel { border: none; box-shadow: none; background: white; color: black; }
+      .chart-box { background: #f8fafc; border: 1px solid #cbd5e1; color: black; }
+      .vote-bar { background: #e2e8f0; }
+      .vote-row-top, .winner, .pct-label { color: black !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="brand">Digital <span>Voting Management System</span></div>
+    <div class="topbar-right">
+      <div id="timerPill" class="timer-pill">Time Left: 05:00</div>
+      <div id="electionStatus" class="status-pill">VOTING OPEN</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="vote" onclick="switchTab('vote')">Cast Vote</div>
+    <div class="tab" data-tab="results" onclick="switchTab('results')">Live Results</div>
+    <div class="tab" data-tab="admin" onclick="switchTab('admin')">Admin Panel</div>
+  </div>
+
+  <div class="container">
+
+    <!-- TAB 1: CAST VOTE -->
+    <div id="tab-vote" class="panel">
+      <div class="ballot-wrap">
+        <h2>Voter Verification & Ballot</h2>
+        <p class="muted">Your vote is secret. Verify your identity below to open the ballot.</p>
+
+        <label>Voter ID (e.g. VOT001)</label>
+        <input id="voterId" placeholder="VOT001" />
+        <label>Full Name</label>
+        <input id="voterName" placeholder="Enter registered name" />
+        <label>4-Digit Voter PIN (Given by Admin)</label>
+        <input id="voterPin" type="password" maxlength="4" placeholder="Enter 4-digit PIN" />
+        <button class="green full" onclick="verifyVoter()">Verify Voter</button>
+        <div id="verifyMsg" class="msg"></div>
+
+        <div id="ballotSection" style="margin-top: 24px;">
+          <h3>Official Ballot — Select One Candidate</h3>
+          <div id="candidateBallot" class="candidate-list"></div>
+          <div id="voteMsg" class="msg"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: LIVE RESULTS -->
+    <div id="tab-results" class="panel hidden">
+      <h2>Live Election Results & Visual Bar Chart</h2>
+      <div class="btn-row">
+        <button class="green" onclick="exportResultsCSV()">Export Results as CSV</button>
+        <button class="outline" onclick="window.print()">Print Result Sheet</button>
+      </div>
+      <div id="resultsMsg" class="msg"></div>
+      <div class="chart-box" id="resultsWrap"></div>
+      <div id="winnerBox"></div>
+    </div>
+
+    <!-- TAB 3: ADMIN -->
+    <div id="tab-admin" class="panel hidden">
+      <h2>Election Administration (Admin Only)</h2>
+      <div class="grid-2">
+        <div>
+          <h3>Voter Registry & Eligibility Check (Admin Only)</h3>
+          <div class="search-row">
+            <input id="searchVoter" placeholder="Search by ID or Name..." oninput="renderRegistry()" />
+            <select id="filterStatus" onchange="renderRegistry()">
+              <option value="ALL">All Voters</option>
+              <option value="ELIGIBLE">Eligible Only</option>
+              <option value="PENDING">Pending Approval</option>
+              <option value="VOTED">Voted Only</option>
+              <option value="NOT_VOTED">Not Voted</option>
+            </select>
+          </div>
+          <div class="muted">
+            Registered: <strong id="regCount">0</strong> |
+            Eligible: <strong id="eligCount">0</strong> |
+            Votes Cast: <strong id="castCount">0</strong>
+          </div>
+          <div class="audit-list" id="registryList"></div>
+
+          <h3 style="margin-top: 24px;">Add New Voter (PIN Auto-Generated)</h3>
+          <label>Voter ID</label>
+          <input id="newVoterId" placeholder="e.g. VOT001" />
+          <label>Full Name</label>
+          <input id="newVoterName" placeholder="e.g. Rohan Das" />
+          <button class="full" onclick="addVoter()">Register Voter & Generate PIN</button>
+          <div id="addVoterMsg" class="msg"></div>
+        </div>
+
+        <div>
+          <h3>Add Candidate</h3>
+          <label>Candidate Name</label>
+          <input id="newCandName" placeholder="e.g. Priya Sharma" />
+          <label>Party Name</label>
+          <input id="newCandParty" placeholder="e.g. Progress Party" />
+          <button class="full" onclick="addCandidate()">Add Candidate</button>
+          <div id="addCandMsg" class="msg"></div>
+
+          <h3 style="margin-top: 24px;">Election Controls & Timer</h3>
+          <label>Set Timer Duration (Minutes)</label>
+          <div class="timer-grid">
+            <input id="timerMinutesInput" type="number" min="1" max="180" value="5" />
+            <button class="amber" onclick="setCustomTimer()">Apply Timer</button>
+          </div>
+
+          <button class="amber full" onclick="toggleElection()">Lock / Unlock Voting</button>
+          <button class="outline full" onclick="toggleTimerPause()" id="pauseBtn">Pause Timer</button>
+          <button class="red full" onclick="resetElection()">Reset Entire Election</button>
+          <div id="adminMsg" class="msg"></div>
+
+          <h3 style="margin-top: 24px;">Anonymous Audit Log (Secret Ballot)</h3>
+          <div class="audit-list" id="auditLog"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    class VoterHashTable {
+      constructor() { this.table = {}; }
+      insert(voterId, voterData) {
+        if (this.table[voterId]) return false;
+        this.table[voterId] = voterData;
+        return true;
+      }
+      get(voterId) { return this.table[voterId] || null; }
+      has(voterId) { return !!this.table[voterId]; }
+      markVoted(voterId) { if (this.table[voterId]) this.table[voterId].hasVoted = true; }
+      setEligible(voterId, status) { if (this.table[voterId]) this.table[voterId].eligible = status; }
+      all() { return Object.values(this.table); }
+    }
+
+    class VotedSet {
+      constructor() { this.set = new Set(); }
+      add(id) { this.set.add(id); }
+      has(id) { return this.set.has(id); }
+      size() { return this.set.size; }
+    }
+
+    class CandidateNode {
+      constructor(id, name, party) {
+        this.id = id; this.name = name; this.party = party; this.votes = 0; this.next = null;
+      }
+    }
+
+    class CandidateLinkedList {
+      constructor() { this.head = null; this.count = 0; }
+      add(node) {
+        if (!this.head) this.head = node;
+        else { let cur = this.head; while (cur.next) cur = cur.next; cur.next = node; }
+        this.count++;
+      }
+      findById(id) {
+        let cur = this.head;
+        while (cur) { if (cur.id === id) return cur; cur = cur.next; }
+        return null;
+      }
+      toArray() {
+        const arr = []; let cur = this.head;
+        while (cur) { arr.push(cur); cur = cur.next; }
+        return arr;
+      }
+    }
+
+    class AuditStack {
+      constructor() { this.items = []; }
+      push(entry) { this.items.unshift(entry); }
+      all() { return this.items; }
+    }
+
+    const voterRegistry = new VoterHashTable();
+    const votedSet = new VotedSet();
+    const candidates = new CandidateLinkedList();
+    const auditLog = new AuditStack();
+
+    let electionOpen = true;
+    let candidateIdCounter = 1;
+    let timerSeconds = 300;
+    let timerInterval = null;
+    let timerPaused = false;
+    let verifiedVoterId = null;
+
+    // Generates a random 4-digit PIN (1000 - 9999)
+    function generatePin() {
+      return String(Math.floor(1000 + Math.random() * 9000));
+    }
+
+    function seedData() {
+      // NO default voters! Only candidates are pre-seeded.
+      addCandidateSilent("Priya Sharma", "Progress Party");
+      addCandidateSilent("Karan Mehta", "People's Front");
+      addCandidateSilent("Ananya Rao", "Independent");
+    }
+
+    function addCandidateSilent(name, party) {
+      candidates.add(new CandidateNode(candidateIdCounter++, name, party));
+    }
+
+    function showMsg(id, text, type) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.className = `msg show ${type}`;
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+      ['vote', 'results', 'admin'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== name);
+      });
+      if (name === 'results') renderResults();
+      if (name === 'admin') { renderAuditLog(); renderRegistry(); }
+      if (name === 'vote') renderBallot();
+    }
+
+    function renderBallot() {
+      const box = document.getElementById('candidateBallot');
+      box.innerHTML = '';
+      const list = candidates.toArray();
+      if (list.length === 0) {
+        box.innerHTML = `<div class="muted">No candidates added yet.</div>`;
+        return;
+      }
+      list.forEach(c => {
+        const div = document.createElement('div');
+        div.className = 'candidate-card';
+        div.innerHTML = `
+          <div><strong>${c.name}</strong><small>${c.party}</small></div>
+          <button class="green" onclick="castVote(${c.id})">Vote</button>
+        `;
+        box.appendChild(div);
+      });
+    }
+
+    function verifyVoter() {
+      const id = document.getElementById('voterId').value.trim().toUpperCase();
+      const name = document.getElementById('voterName').value.trim();
+      const pin = document.getElementById('voterPin').value.trim();
+      if (!id || !name || !pin) return showMsg('verifyMsg', 'Enter Voter ID, Name, and 4-digit PIN.', 'err');
+
+      const voter = voterRegistry.get(id);
+      if (!voter) return showMsg('verifyMsg', 'Voter ID not found in registry.', 'err');
+      if (voter.name.toLowerCase() !== name.toLowerCase()) return showMsg('verifyMsg', 'Name does not match Voter ID.', 'err');
+      if (voter.pin !== pin) return showMsg('verifyMsg', 'Incorrect Voter PIN.', 'err');
+      if (!voter.eligible) return showMsg('verifyMsg', 'Voter is NOT ELIGIBLE yet. Admin approval required.', 'warn');
+      if (votedSet.has(id)) return showMsg('verifyMsg', `${voter.name} has ALREADY voted. Duplicate vote blocked.`, 'warn');
+
+      verifiedVoterId = id;
+      showMsg('verifyMsg', `Verified: ${voter.name}. You may now cast your vote below.`, 'ok');
+      renderBallot();
+    }
+
+    function castVote(candidateId) {
+      if (!electionOpen) return showMsg('voteMsg', 'Voting is locked or timer expired.', 'err');
+      if (!verifiedVoterId) return showMsg('voteMsg', 'Please verify your Voter ID, Name, and PIN first.', 'err');
+
+      const voter = voterRegistry.get(verifiedVoterId);
+      if (!voter || !voter.eligible) return showMsg('voteMsg', 'Voter is not eligible.', 'err');
+      if (votedSet.has(verifiedVoterId)) return showMsg('voteMsg', 'This voter has already voted.', 'warn');
+
+      const cand = candidates.findById(candidateId);
+      if (!cand) return showMsg('voteMsg', 'Candidate not found.', 'err');
+
+      cand.votes++;
+      votedSet.add(verifiedVoterId);
+      voterRegistry.markVoted(verifiedVoterId);
+
+      auditLog.push({
+        time: new Date().toLocaleTimeString(),
+        action: `Secret ballot cast (Voter ${verifiedVoterId})`,
+        meta: `Recorded anonymously`
+      });
+
+      showMsg('voteMsg', `Vote recorded successfully. Thank you for voting!`, 'ok');
+      document.getElementById('voterId').value = '';
+      document.getElementById('voterName').value = '';
+      document.getElementById('voterPin').value = '';
+      verifiedVoterId = null;
+    }
+
+    function renderResults() {
+      const wrap = document.getElementById('resultsWrap');
+      const list = [...candidates.toArray()].sort((a, b) => b.votes - a.votes);
+      const totalVotes = list.reduce((s, c) => s + c.votes, 0);
+
+      if (list.length === 0) {
+        wrap.innerHTML = `<div class="muted">No candidates.</div>`;
+        document.getElementById('winnerBox').innerHTML = '';
+        return;
+      }
+
+      let rowsHtml = `
+        <div class="chart-meta">
+          <span>Total Votes Cast: <strong>${totalVotes}</strong></span>
+          <span>Eligible Voters: <strong>${voterRegistry.all().filter(v => v.eligible).length}</strong></span>
+        </div>
+      `;
+
+      list.forEach((c, idx) => {
+        const pct = totalVotes ? Math.round((c.votes / totalVotes) * 100) : 0;
+        rowsHtml += `
+          <div class="vote-row">
+            <div class="vote-row-top">
+              <span><strong>#${idx + 1} ${c.name}</strong> <span class="party-badge">${c.party}</span></span>
+              <span>${c.votes} votes <span class="pct-label">(${pct}%)</span></span>
+            </div>
+            <div class="vote-bar">
+              <div class="vote-fill ${idx === 0 && c.votes > 0 ? 'leading' : ''}" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      });
+
+      wrap.innerHTML = rowsHtml;
+
+      const top = list[0];
+      const winnerBox = document.getElementById('winnerBox');
+      if (totalVotes === 0) winnerBox.innerHTML = '';
+      else {
+        const tie = list.length > 1 && list[0].votes === list[1].votes;
+        winnerBox.innerHTML = tie
+          ? `<div class="winner">Tie between top candidates with ${top.votes} votes each</div>`
+          : `<div class="winner">Leading / Winner: ${top.name} (${top.party}) with ${top.votes} votes</div>`;
+      }
+    }
+
+    function exportResultsCSV() {
+      const list = [...candidates.toArray()].sort((a, b) => b.votes - a.votes);
+      const totalVotes = list.reduce((s, c) => s + c.votes, 0);
+      let csv = "Rank,Candidate,Party,Votes,Percentage\n";
+      list.forEach((c, i) => {
+        const pct = totalVotes ? ((c.votes / totalVotes) * 100).toFixed(2) : "0.00";
+        csv += `${i + 1},"${c.name}","${c.party}",${c.votes},${pct}%\n`;
+      });
+      csv += `Total,,,${totalVotes},100%\n`;
+
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "election_results.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+      showMsg('resultsMsg', 'CSV downloaded successfully.', 'ok');
+    }
+
+    function renderRegistry() {
+      const all = voterRegistry.all();
+      document.getElementById('regCount').textContent = all.length;
+      document.getElementById('eligCount').textContent = all.filter(v => v.eligible).length;
+      document.getElementById('castCount').textContent = votedSet.size();
+
+      const query = (document.getElementById('searchVoter').value || '').trim().toLowerCase();
+      const filter = document.getElementById('filterStatus').value;
+
+      const filtered = all.filter(v => {
+        const matchesQuery = v.id.toLowerCase().includes(query) || v.name.toLowerCase().includes(query);
+        let matchesFilter = true;
+        if (filter === 'ELIGIBLE') matchesFilter = v.eligible;
+        else if (filter === 'PENDING') matchesFilter = !v.eligible;
+        else if (filter === 'VOTED') matchesFilter = v.hasVoted;
+        else if (filter === 'NOT_VOTED') matchesFilter = !v.hasVoted;
+        return matchesQuery && matchesFilter;
+      });
+
+      const listEl = document.getElementById('registryList');
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="muted" style="padding:10px;">No voters found. Register a voter on the left to generate an auto PIN.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(v => {
+        const statusBadge = v.eligible
+          ? `<span class="status-badge elig">ELIGIBLE</span>`
+          : `<span class="status-badge pend">PENDING</span>`;
+        const votedBadge = v.hasVoted
+          ? `<span class="status-badge voted">VOTED</span>`
+          : `<span class="muted">Not Voted</span>`;
+        const actionBtn = v.eligible
+          ? `<button class="small red" onclick="toggleEligible('${v.id}')">Revoke</button>`
+          : `<button class="small green" onclick="toggleEligible('${v.id}')">Approve</button>`;
+
+        return `<div class="audit-item">
+          <div>
+            <strong>${v.id}</strong> - ${v.name}<br/>
+            <span class="muted">PIN: </span><span class="pin-badge">${v.pin}</span>
+            ${statusBadge} ${votedBadge}
+          </div>
+          <div>${actionBtn}</div>
+        </div>`;
+      }).join('');
+    }
+
+    function toggleEligible(id) {
+      const voter = voterRegistry.get(id);
+      if (!voter) return;
+      voterRegistry.setEligible(id, !voter.eligible);
+      showMsg('adminMsg', `${voter.name} is now ${voter.eligible ? 'ELIGIBLE' : 'NOT ELIGIBLE'}.`, voter.eligible ? 'ok' : 'warn');
+      renderRegistry();
+    }
+
+    function renderAuditLog() {
+      const el = document.getElementById('auditLog');
+      const items = auditLog.all();
+      el.innerHTML = items.length
+        ? items.map(a => `<div class="audit-item"><span>${a.time} - ${a.action}</span><span>${a.meta}</span></div>`).join('')
+        : `<div class="muted">No actions yet.</div>`;
+    }
+
+    function addVoter() {
+      const id = document.getElementById('newVoterId').value.trim().toUpperCase();
+      const name = document.getElementById('newVoterName').value.trim();
+      if (!id || !name) return showMsg('addVoterMsg', 'Enter both Voter ID and Full Name.', 'err');
+      if (voterRegistry.has(id)) return showMsg('addVoterMsg', 'Voter ID already exists.', 'err');
+
+      const autoPin = generatePin();
+      voterRegistry.insert(id, {
+        id,
+        name,
+        pin: autoPin,
+        eligible: false,   // starts NOT eligible until Admin approves
+        hasVoted: false
+      });
+
+      showMsg('addVoterMsg', `Voter ${name} (${id}) registered. Auto-Generated PIN: ${autoPin} — Status: PENDING (Approve below).`, 'ok');
+      document.getElementById('newVoterId').value = '';
+      document.getElementById('newVoterName').value = '';
+      renderRegistry();
+    }
+
+    function addCandidate() {
+      const name = document.getElementById('newCandName').value.trim();
+      const party = document.getElementById('newCandParty').value.trim();
+      if (!name || !party) return showMsg('addCandMsg', 'Enter candidate name and party.', 'err');
+      addCandidateSilent(name, party);
+      showMsg('addCandMsg', `Candidate ${name} added.`, 'ok');
+      document.getElementById('newCandName').value = '';
+      document.getElementById('newCandParty').value = '';
+      renderBallot();
+    }
+
+    function startTimer() {
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        if (!timerPaused && timerSeconds > 0) {
+          timerSeconds--;
+          updateTimerUI();
+          if (timerSeconds === 0) {
+            electionOpen = false;
+            document.getElementById('electionStatus').textContent = 'VOTING LOCKED (TIME UP)';
+            document.getElementById('electionStatus').classList.add('locked');
+            document.getElementById('timerPill').classList.add('expired');
+          }
+        }
+      }, 1000);
+    }
+
+    function updateTimerUI() {
+      const m = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+      const s = String(timerSeconds % 60).padStart(2, '0');
+      document.getElementById('timerPill').textContent = `Time Left: ${m}:${s}`;
+    }
+
+    function setCustomTimer() {
+      const mins = Number(document.getElementById('timerMinutesInput').value);
+      if (!mins || mins < 1 || mins > 180) return showMsg('adminMsg', 'Enter timer in minutes (1 to 180).', 'err');
+      timerSeconds = mins * 60;
+      timerPaused = false;
+      document.getElementById('pauseBtn').textContent = 'Pause Timer';
+      document.getElementById('timerPill').classList.remove('expired');
+      electionOpen = true;
+      document.getElementById('electionStatus').textContent = 'VOTING OPEN';
+      document.getElementById('electionStatus').classList.remove('locked');
+      updateTimerUI();
+      showMsg('adminMsg', `Timer set to ${mins} minute(s) and started.`, 'ok');
+    }
+
+    function toggleTimerPause() {
+      timerPaused = !timerPaused;
+      document.getElementById('pauseBtn').textContent = timerPaused ? 'Resume Timer' : 'Pause Timer';
+      showMsg('adminMsg', timerPaused ? 'Timer paused.' : 'Timer resumed.', 'ok');
+    }
+
+    function toggleElection() {
+      electionOpen = !electionOpen;
+      const pill = document.getElementById('electionStatus');
+      pill.textContent = electionOpen ? 'VOTING OPEN' : 'VOTING LOCKED';
+      pill.classList.toggle('locked', !electionOpen);
+      showMsg('adminMsg', `Election is now ${electionOpen ? 'OPEN' : 'LOCKED'}.`, 'ok');
+    }
+
+    function resetElection() {
+      if (!confirm('Reset entire election? All voters and votes will be cleared.')) return;
+      voterRegistry.table = {};
+      votedSet.set.clear();
+      candidates.head = null;
+      candidates.count = 0;
+      auditLog.items = [];
+      candidateIdCounter = 1;
+      timerSeconds = 300;
+      timerPaused = false;
+      electionOpen = true;
+      verifiedVoterId = null;
+      document.getElementById('electionStatus').textContent = 'VOTING OPEN';
+      document.getElementById('electionStatus').classList.remove('locked');
+      document.getElementById('timerPill').classList.remove('expired');
+      document.getElementById('pauseBtn').textContent = 'Pause Timer';
+      document.getElementById('timerMinutesInput').value = 5;
+      seedData();
+      renderBallot();
+      renderRegistry();
+      renderResults();
+      renderAuditLog();
+      updateTimerUI();
+      showMsg('adminMsg', 'Election reset to default demo state (0 voters, 3 candidates).', 'ok');
+    }
+
+    seedData();
+    renderBallot();
+    renderRegistry();
+    renderResults();
+    startTimer();
+  </script>
+</body>
+</html>
